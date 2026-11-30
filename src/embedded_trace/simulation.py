@@ -11,6 +11,14 @@ from pathlib import Path
 
 from .adapters import decode_base64
 from .clock import observed, unix_ns
+from .clock_simulation import (
+    CLOCK_LABELS,
+    CLOCK_PROFILE,
+    SAMPLE_PREFIX,
+    clock_spans,
+    clock_summary,
+    validate_clock_spans,
+)
 from .common import (
     MAX_FLASH_SOURCE_BYTES,
     MAX_RECORD_BYTES,
@@ -1283,6 +1291,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         len(raw) <= MAX_RECORD_BYTES, "simulation report exceeds record limit", "LIMIT_EXCEEDED"
     )
     report = parse_json(raw)
+    clock = report.get("schema_version") == "embedded-sim-runner.clock-report.v1"
     ecb = report.get("schema_version") == "embedded-sim-runner.ecb-report.v1"
     uarte = report.get("schema_version") == "embedded-sim-runner.uarte-dma-report.v1"
     ppi = report.get("schema_version") == "embedded-sim-runner.ppi-report.v1"
@@ -1299,7 +1308,8 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
     flash = s3 or report.get("schema_version") == "embedded-sim-runner.qemu-flash-report.v1"
     qemu = report.get("schema_version") == "embedded-sim-runner.qemu-report.v1"
     require(
-        ecb
+        clock
+        or ecb
         or uarte
         or ppi
         or gpiote
@@ -1320,7 +1330,9 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
             "invalid simulation boundary",
         )
     profile = (
-        ECB_PROFILE
+        CLOCK_PROFILE
+        if clock
+        else ECB_PROFILE
         if ecb
         else UARTE_PROFILE
         if uarte
@@ -1440,7 +1452,9 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         plan.get("profile") == profile
         and plan.get("schema_version")
         == (
-            "embedded-sim-runner.ecb-plan.v1"
+            "embedded-sim-runner.clock-plan.v1"
+            if clock
+            else "embedded-sim-runner.ecb-plan.v1"
             if ecb
             else "embedded-sim-runner.uarte-dma-plan.v1"
             if uarte
@@ -1481,10 +1495,29 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         )
     if wasm:
         wasm_binding(report, plan, loaded, source)
+    if clock:
+        summary = clock_summary(report)
+        require(
+            plan.get("runner_version") == "0.17.0"
+            and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in CLOCK_LABELS.items())
+            and plan.get("fault_scenario") == summary["fault_scenario"]
+            and plan.get("scenario", {}).get("fault") == summary["fault_request"]
+            and plan.get("backend") == "renode"
+            and type(plan.get("virtual_ms")) is int
+            and plan["virtual_ms"] == 40
+            and plan["assertions"]["heartbeat_prefix"] == SAMPLE_PREFIX
+            and digest(loaded["run.resc"]) == plan.get("script_sha256"),
+            "CLOCK plan request/context/script differs",
+        )
+        uart = loaded.get("uart.bin", b"")
+        source.update(summary)
+        source.update(clock_spans(summary, loaded.get("backend.stdout.bin", b""), uart))
+        validate_clock_spans({**source, "evidence_inputs": refs}, uart)
+        source["warnings"]["model_coverage_incomplete"] = 1
     if ecb:
         summary = ecb_summary(report)
         require(
-            plan.get("runner_version") == "0.16.0"
+            plan.get("runner_version") in ("0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in ECB_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1508,7 +1541,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
     if uarte:
         summary = uarte_summary(report)
         require(
-            plan.get("runner_version") in ("0.15.0", "0.16.0")
+            plan.get("runner_version") in ("0.15.0", "0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in UARTE_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1532,7 +1565,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
     if ppi:
         summary = ppi_summary(report)
         require(
-            plan.get("runner_version") in ("0.14.0", "0.15.0", "0.16.0")
+            plan.get("runner_version") in ("0.14.0", "0.15.0", "0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in PPI_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1556,7 +1589,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
     if gpiote:
         summary = gpiote_summary(report)
         require(
-            plan.get("runner_version") in ("0.13.0", "0.14.0", "0.15.0", "0.16.0")
+            plan.get("runner_version") in ("0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in GPIOTE_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1580,7 +1613,8 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
     if egu:
         summary = egu_summary(report)
         require(
-            plan.get("runner_version") in ("0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0")
+            plan.get("runner_version")
+            in ("0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in EGU_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1605,7 +1639,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         summary = rtc_summary(report)
         require(
             plan.get("runner_version")
-            in ("0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0")
+            in ("0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0")
             and all(type(plan.get(k)) is type(v) and plan[k] == v for k, v in RTC_LABELS.items())
             and plan.get("fault_scenario") == summary["fault_scenario"]
             and plan.get("scenario", {}).get("fault") == summary["fault_request"]
@@ -1630,7 +1664,7 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         summary = watchdog_summary(report)
         require(
             plan.get("runner_version")
-            in ("0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0")
+            in ("0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0")
             and all(
                 type(plan.get(k)) is type(v) and plan[k] == v for k, v in WATCHDOG_LABELS.items()
             )
@@ -1671,7 +1705,17 @@ def import_report(raw: bytes, path: Path, source: dict, events: list[dict]) -> i
         if spi:
             require(
                 plan.get("runner_version")
-                in ("0.9.0", "0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0"),
+                in (
+                    "0.9.0",
+                    "0.10.0",
+                    "0.11.0",
+                    "0.12.0",
+                    "0.13.0",
+                    "0.14.0",
+                    "0.15.0",
+                    "0.16.0",
+                    "0.17.0",
+                ),
                 "unsupported SPI producer",
             )
             source["spi_frame_slip_span"] = spi_slip_span(summary, stdout)

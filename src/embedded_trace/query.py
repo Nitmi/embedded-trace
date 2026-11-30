@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .adapters import decode_base64
 from .clock import unix_ns
+from .clock_simulation import CLOCK_FIELDS, CLOCK_PROFILE, clock_summary, validate_clock_spans
 from .common import (
     ID,
     MAX_DOCUMENT_BYTES,
@@ -501,6 +502,23 @@ def validate(document: dict) -> None:
                     "sensor declarations/clock/qualification changed",
                 )
                 validate_sensor_spans(source)
+            if source["profile"] == CLOCK_PROFILE:
+                expected = clock_summary(report)
+                require(
+                    json.dumps({k: source.get(k) for k in expected}, sort_keys=True)
+                    == json.dumps(expected, sort_keys=True)
+                    and source["virtual_time"] == report["virtual_time"]
+                    and source["warnings"].get("model_coverage_incomplete") == 1,
+                    "CLOCK declarations/virtual budget/qualification changed",
+                )
+                validate_clock_spans(
+                    source,
+                    b"".join(
+                        decode_base64(e["payload"]["raw_base64"])
+                        for e in local
+                        if e["kind"] == "line"
+                    ),
+                )
             if source["profile"] == ECB_PROFILE:
                 expected = ecb_summary(report)
                 require(
@@ -690,6 +708,7 @@ def simulation_sources(document: dict) -> dict:
         "physical_board_verified",
         "profile",
         "recorded_status",
+        "capture_outcome",
         "native_assertions_reexecuted",
         "time_semantics",
         "host_window",
@@ -709,6 +728,7 @@ def simulation_sources(document: dict) -> dict:
         *PPI_FIELDS,
         *UARTE_FIELDS,
         *ECB_FIELDS,
+        *CLOCK_FIELDS,
         *WASM_FIELDS,
     )
     return {

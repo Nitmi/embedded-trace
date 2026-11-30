@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from . import __version__
+from .clock_simulation import CLOCK_FIELDS, CLOCK_PROFILE
 from .common import require, write_new_bytes
 from .ecb import ECB_FIELDS, ECB_PROFILE
 from .egu import EGU_FIELDS, EGU_PROFILE
@@ -184,6 +185,11 @@ def report(path: Path, sha256: str, output: Path, **filters) -> dict:
                 **(
                     {key: source[key] for key in ECB_FIELDS}
                     if source.get("profile") == ECB_PROFILE
+                    else {}
+                ),
+                **(
+                    {key: source[key] for key in CLOCK_FIELDS}
+                    if source.get("profile") == CLOCK_PROFILE
                     else {}
                 ),
                 **(

@@ -3,6 +3,14 @@
 Read this file and AGENTS.md before a new task. The active workspace HANDOFF.md
 and desktop development plan track cross-repository progress.
 
+2026-11-30 local 0.22 CLOCK integration uses clock_simulation.py. The initial
+name collided with the existing timestamp module, and the first rename
+left two timestamp imports in the new module. The original clock.py is
+byte-identical to its prior Git blob. Filtered summaries include both the
+recorded status and capture outcome. The 0.17 Sim wheel also supports
+earlier profiles, so negative version fixtures use unselected versions.
+Qualification records are in D:/Code/tmp/hil-trace-clock-0220-20261130.
+
 2026-11-20 local0.21 ECB integration on feat/ecb-simulation-evidence.
 New ecb.py ->30 runtime files (23 modules/7 schemas). Preserve32 uint32 model
 fields, exact16-byte ciphertext strings and ordered raw spans. Model spans

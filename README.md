@@ -1,5 +1,8 @@
 # Embedded Trace
 
+Local **0.22.0** supports [nRF52840 CLOCK evidence](docs/simulation-clock.md)
+from Sim Runner 0.17.0.
+
 Local **0.21.0** adds [ECB AES128 evidence views](docs/simulation-ecb.md).
 Full, filtered, empty and moved views retain 32-field raw snapshots, exact
 ciphertext bytes, native failures and unknowns. Offline byte validation does
