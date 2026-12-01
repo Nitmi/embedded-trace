@@ -118,6 +118,8 @@ def archives(directory, *, mutate=None, extra_wheel=None, extra_source=None, ver
     wheel = {"embedded_trace/" + name: b"# synthetic module\n" for name in MODULES}
     if tuple(map(int, version.split("."))) >= (0, 22, 0):
         wheel["embedded_trace/clock_simulation.py"] = b"# synthetic CLOCK\n"
+    if tuple(map(int, version.split("."))) >= (0, 23, 0):
+        wheel["embedded_trace/pdm.py"] = b"# synthetic PDM\n"
     if tuple(map(int, version.split("."))) >= (0, 21, 0):
         wheel["embedded_trace/ecb.py"] = b"# synthetic ECB\n"
     if tuple(map(int, version.split("."))) >= (0, 20, 0):

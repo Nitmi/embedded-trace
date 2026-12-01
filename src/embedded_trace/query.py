@@ -28,6 +28,7 @@ from .common import (
 from .ecb import ECB_FIELDS, ECB_PROFILE, ecb_summary, validate_ecb_spans
 from .egu import EGU_FIELDS, EGU_PROFILE, egu_summary, validate_egu_spans
 from .gpiote import GPIOTE_FIELDS, GPIOTE_PROFILE, gpiote_summary, validate_gpiote_spans
+from .pdm import PDM_FIELDS, PDM_PROFILE, pdm_summary, validate_pdm_spans
 from .ppi import PPI_FIELDS, PPI_PROFILE, ppi_summary, validate_ppi_spans
 from .rtc import RTC_FIELDS, RTC_PROFILE, rtc_summary, validate_rtc_spans
 from .simulation import (
@@ -167,8 +168,9 @@ def validate(document: dict) -> None:
                     "simulation outcome warning missing",
                 )
             refs = source.get("evidence_inputs")
+            max_refs = 12 if wasm else 11 if flash or source["profile"] == PDM_PROFILE else 9
             require(
-                isinstance(refs, dict) and 4 <= len(refs) <= (12 if wasm else 11 if flash else 9),
+                isinstance(refs, dict) and 4 <= len(refs) <= max_refs,
                 "invalid simulation evidence references",
             )
             for ref in refs.values():
@@ -502,6 +504,23 @@ def validate(document: dict) -> None:
                     "sensor declarations/clock/qualification changed",
                 )
                 validate_sensor_spans(source)
+            if source["profile"] == PDM_PROFILE:
+                expected = pdm_summary(report)
+                require(
+                    json.dumps({k: source.get(k) for k in expected}, sort_keys=True)
+                    == json.dumps(expected, sort_keys=True)
+                    and source["virtual_time"] == report["virtual_time"]
+                    and source["warnings"].get("model_coverage_incomplete") == 1,
+                    "PDM declarations/virtual budget/qualification changed",
+                )
+                validate_pdm_spans(
+                    source,
+                    b"".join(
+                        decode_base64(e["payload"]["raw_base64"])
+                        for e in local
+                        if e["kind"] == "line"
+                    ),
+                )
             if source["profile"] == CLOCK_PROFILE:
                 expected = clock_summary(report)
                 require(
@@ -729,6 +748,7 @@ def simulation_sources(document: dict) -> dict:
         *UARTE_FIELDS,
         *ECB_FIELDS,
         *CLOCK_FIELDS,
+        *PDM_FIELDS,
         *WASM_FIELDS,
     )
     return {

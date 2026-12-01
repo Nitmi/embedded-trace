@@ -1,5 +1,8 @@
 # Embedded Trace
 
+Local **0.23.0** supports [nRF52840 PDM evidence](docs/simulation-pdm.md)
+from Sim Runner 0.18.0.
+
 Local **0.22.0** supports [nRF52840 CLOCK evidence](docs/simulation-clock.md)
 from Sim Runner 0.17.0.
 

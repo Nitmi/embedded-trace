@@ -172,6 +172,8 @@ def payloads(snapshots: dict[str, bytes], version: str) -> tuple[dict, dict]:
         runtime_files.add("embedded_trace/ecb.py")
     if tuple(map(int, version.split("."))) >= (0, 22, 0):
         runtime_files.add("embedded_trace/clock_simulation.py")
+    if tuple(map(int, version.split("."))) >= (0, 23, 0):
+        runtime_files.add("embedded_trace/pdm.py")
     require(set(wheel) == runtime_files | expected_metadata, "Unexpected/missing wheel files")
     metadata = email.parser.BytesParser().parsebytes(wheel[prefix + "METADATA"])
     require(

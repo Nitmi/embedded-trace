@@ -3,6 +3,12 @@
 Read this file and AGENTS.md before a new task. The active workspace HANDOFF.md
 and desktop development plan track cross-repository progress.
 
+2026-12-01 local 0.23 PDM integration. PDM has two additional fixed PCM
+references, so saved timeline validation admits eleven references for that
+profile. The import still binds exact PCM bytes and monitor/guest spans.
+The initial test wrapper needed an existing basetemp parent. Evidence root
+is D:/Code/tmp/hil-trace-pdm-0230-20261201.
+
 2026-11-30 local 0.22 CLOCK integration uses clock_simulation.py. The initial
 name collided with the existing timestamp module, and the first rename
 left two timestamp imports in the new module. The original clock.py is
